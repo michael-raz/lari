@@ -1,41 +1,11 @@
+use crate::prelude::*;
+
 pub use js_sys::*;
 pub use wasm_bindgen::convert::*;
 pub use wasm_bindgen::prelude::*;
 pub use web_sys::*;
 
 use std::borrow::Cow;
-
-macro_rules! println {
-    () => {
-        console::log_0();
-    };
-    ($($arg:tt)*) => {
-        ::web_sys::console::log_1(&format!($($arg)*).into())
-    };
-}
-pub(crate) use println;
-
-macro_rules! eprintln {
-    () => {
-        console::error_0();
-    };
-    ($($arg:tt)*) => {
-        ::web_sys::console::error_1(&format!($($arg)*).into());
-    };
-}
-pub(crate) use eprintln;
-
-macro_rules! dbg {
-    () => {
-        self::println!("[{}:{}]", file!(), line!())
-    };
-    ($($x:expr),* $(,)?) => {
-        $(
-            self::println!("[{}:{}] {} = {:?}", file!(), line!(), stringify!($x), $x);
-        );*
-    };
-}
-pub(crate) use dbg;
 
 pub fn wrap<T: FromWasmAbi, F: FnMut(T) + 'static>(
     callback: F,

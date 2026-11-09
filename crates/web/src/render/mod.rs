@@ -1,3 +1,5 @@
+use crate::prelude::*;
+
 use std::borrow::Cow;
 use std::collections::{HashSet, VecDeque};
 use std::str::FromStr;
@@ -360,47 +362,42 @@ fn init_canvas(viewer: Am<InteractiveViewer>) {
         .add_listener("mousemove", {
             let viewer = viewer.clone();
             move |e: MouseEvent| {
-                let viewer = viewer.clone();
-                let _ = futures::future_to_promise(async move {
-                    let mut viewer = viewer.lock().unwrap();
+                let mut viewer = viewer.lock().unwrap();
 
-                    let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
+                let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
 
-                    let lmb = (e.buttons() & 1) > 0;
-                    let rmb = (e.buttons() & 2) > 0;
-                    let shift = e.shift_key();
+                let lmb = (e.buttons() & 1) > 0;
+                let rmb = (e.buttons() & 2) > 0;
+                let shift = e.shift_key();
 
-                    // camera pannning
-                    let pan = rmb && !shift;
-                    if viewer.cursor_pin.is_none() && pan {
-                        viewer.cursor_pin = Some(mpos + viewer.vp().camera_pos);
-                    } else if !pan {
-                        viewer.cursor_pin = None;
+                // camera pannning
+                let pan = rmb && !shift;
+                if viewer.cursor_pin.is_none() && pan {
+                    viewer.cursor_pin = Some(mpos + viewer.vp().camera_pos);
+                } else if !pan {
+                    viewer.cursor_pin = None;
+                }
+
+                if let Some(pinpoint) = viewer.cursor_pin {
+                    let vp = viewer.mut_vp();
+                    vp.camera_pos = pinpoint - mpos;
+                    vp.defer_draw = true;
+                }
+
+                // rectangle selection
+                let pos = viewer.vp().map_from_screen_space(mpos);
+                let rsel = lmb && shift;
+                if (viewer.stopped_sel || viewer.rsel.is_none()) && rsel {
+                    viewer.rsel = Some((pos, pos));
+                    viewer.stopped_sel = false;
+                } else if !rsel {
+                    if lmb {
+                        viewer.rsel = None;
                     }
-
-                    if let Some(pinpoint) = viewer.cursor_pin {
-                        let vp = viewer.mut_vp();
-                        vp.camera_pos = pinpoint - mpos;
-                        vp.defer_draw = true;
-                    }
-
-                    // rectangle selection
-                    let pos = viewer.vp().map_from_screen_space(mpos);
-                    let rsel = lmb && shift;
-                    if (viewer.stopped_sel || viewer.rsel.is_none()) && rsel {
-                        viewer.rsel = Some((pos, pos));
-                        viewer.stopped_sel = false;
-                    } else if !rsel {
-                        if lmb {
-                            viewer.rsel = None;
-                        }
-                        viewer.stopped_sel = true;
-                    } else if rsel && let Some(rsel) = viewer.rsel.as_mut() {
-                        rsel.1 = pos;
-                    }
-
-                    Ok(JsValue::NULL)
-                });
+                    viewer.stopped_sel = true;
+                } else if rsel && let Some(rsel) = viewer.rsel.as_mut() {
+                    rsel.1 = pos;
+                }
             }
         })
         .unwrap();

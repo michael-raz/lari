@@ -1,3 +1,5 @@
+use crate::prelude::*;
+
 use crate::wasm_helpers::*;
 
 macro_rules! set_style {

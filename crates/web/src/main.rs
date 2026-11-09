@@ -1,13 +1,16 @@
+#![no_implicit_prelude]
 #![allow(unused)]
 
 mod dom;
+mod prelude;
 mod render;
+mod ui;
 mod util;
 mod wasm_helpers;
 
-fn main() {
-    use crate::wasm_helpers::{eprintln, println};
+use prelude::*;
 
+fn main() {
     std::panic::set_hook(Box::new(|pinfo| {
         let mut out = String::new();
         if let Some(loc) = pinfo.location() {
@@ -30,5 +33,5 @@ fn main() {
         eprintln!("{}", out.trim_end());
     }));
 
-    crate::render::run();
+    crate::ui::scene::Scene::new(&ui::body());
 }
