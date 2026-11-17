@@ -328,7 +328,7 @@ impl Grid {
             let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
             e.prevent_default();
         });
-        canvas.listen("drop", cfc!(clone out in |e| {
+        canvas.listen("drop", cfc!(clone out, viewer in |e| {
             let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
             e.prevent_default();
 
@@ -339,6 +339,10 @@ impl Grid {
             if let Ok(Ok(grid)) =
                 text_to_bytes(&text).map(|bytes| lari::Grid::load(&mut std::io::Cursor::new(bytes)))
             {
+                let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
+                let mut pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
+                let grid = lari::Grid::from_iter(grid.alive().map(|&p| p + pos));
+
                 let action = Action::SetGrid {
                     from: out.borrow().inner().clone(),
                     to: grid,
