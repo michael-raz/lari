@@ -117,9 +117,6 @@ impl Grid {
 
         let out: Rc<OnceCell<Rc<RefCell<Self>>>> = Rc::default();
 
-        fn in_aabb(aabb: (Vec2<f64>, Vec2<f64>), pos: Vec2<f64>) -> bool {
-            pos.x >= aabb.0.x && pos.x <= aabb.1.x && pos.y >= aabb.0.y && pos.y <= aabb.1.y
-        }
         let draw = cfc!(clone out, grid, canvas in |viewer: &Viewer2| {
             let aabb = viewer.viewport_aabb();
             let grid = grid.borrow();
@@ -247,14 +244,19 @@ impl Grid {
         canvas.set_attr("draggable", JsValue::from("true")).unwrap();
         canvas.listen(
             "dragstart",
-            cfc!(clone out in |e| {
+            cfc!(clone out, viewer in |e| {
                 let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
-                let data_transfer = e.data_transfer().unwrap();
+
+                // translate the grid so that it matches the visual drag
+                let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
+                let mut pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
+                let mut grid = lari::Grid::from_iter(out.borrow().inner().alive().copied().map(|p| p - pos));
 
                 let mut raw = vec![];
-                out.borrow().inner().save(&mut raw).unwrap();
+                grid.save(&mut raw).unwrap();
                 let text = bytes_to_text(&raw);
 
+                let data_transfer = e.data_transfer().unwrap();
                 data_transfer.set_data("text/plain", &text).unwrap();
             }),
         );
@@ -339,15 +341,30 @@ impl Grid {
             if let Ok(Ok(grid)) =
                 text_to_bytes(&text).map(|bytes| lari::Grid::load(&mut std::io::Cursor::new(bytes)))
             {
+                let mut out = out.borrow_mut();
+                let mut out_grid = out.inner_mut().clone();
+                let before = out_grid.clone();
+
+                // translate grid to be at the mouse cursor
                 let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
                 let mut pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
                 let grid = lari::Grid::from_iter(grid.alive().map(|&p| p + pos));
 
+                // clear all cells that are in the grid's way
+                let aabb = grid.aabb();
+                for &pos in before.alive().filter(|&&pos| in_aabb(aabb, pos)) {
+                    out_grid.set(pos, false);
+                }
+                for &pos in grid.alive() {
+                    out_grid.set(pos, true);
+                }
+
                 let action = Action::SetGrid {
-                    from: out.borrow().inner().clone(),
-                    to: grid,
+                    from: before.clone(),
+                    to: out_grid,
                 };
-                out.borrow_mut().do_action(action);
+                drop(before);
+                out.do_action(action);
             } else {
                 eprintln!("unable to convert draggable data into a grid");
             }
@@ -742,6 +759,10 @@ fn aabb_intersect(a: (Vec2<f64>, Vec2<f64>), b: (Vec2<f64>, Vec2<f64>)) -> bool 
         }
     }
     false
+}
+
+fn in_aabb<T: Copy + PartialOrd>(aabb: (Vec2<T>, Vec2<T>), pos: Vec2<T>) -> bool {
+    pos.x >= aabb.0.x && pos.x <= aabb.1.x && pos.y >= aabb.0.y && pos.y <= aabb.1.y
 }
 
 fn flood_fill_cells(cells: impl Iterator<Item = Vec2>, mut callback: impl FnMut(Vec<Line>)) {
