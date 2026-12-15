@@ -127,7 +127,7 @@ impl Grid {
                 .filter(|pos| {
                     let pos = vec2![pos.x as f64, pos.y as f64] * Self::CELL_SIZE;
                     let cell_aabb = (pos, pos + Self::CELL_SIZE);
-                    in_aabb(cell_aabb, pos) || aabb_intersect(aabb, cell_aabb)
+                    in_aabb(aabb, pos) || aabb_intersect(aabb, cell_aabb)
                 });
 
             let ctx = viewer.ctx();
@@ -246,6 +246,10 @@ impl Grid {
             "dragstart",
             cfc!(clone out, viewer in |e| {
                 let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
+                if interactive {
+                    e.prevent_default();
+                    return;
+                }
 
                 // translate the grid so that it matches the visual drag
                 let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
