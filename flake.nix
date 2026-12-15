@@ -24,7 +24,6 @@
     {
       devShells.${system}.default = pkgs.mkShell {
         shellHook = ''
-          PS1="\[\033[36m\][flake]\[\033[0m\] $PS1"
           alias build="cargo build -r -p lari-web --target wasm32-unknown-unknown && wasm-bindgen --no-typescript --target=web --out-dir target/web --out-name index ./target/wasm32-unknown-unknown/release/${name}.wasm"
         '';
         packages = with pkgs; [
