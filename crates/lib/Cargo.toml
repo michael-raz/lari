@@ -3,6 +3,7 @@ name = "lari"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
+keywords.workspace = true
 readme.workspace = true
 license.workspace = true
 repository.workspace = true
