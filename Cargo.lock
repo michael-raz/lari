@@ -130,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "lari"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "either",
  "rand",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "lari-web"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base64",
  "flate2",
