@@ -1,6 +1,10 @@
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-26.05";
+    naersk = {
+      url = "github:nix-community/naersk";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -12,6 +16,7 @@
       self,
       nixpkgs,
       rust-overlay,
+      ...
     }@inputs:
     let
       system = "x86_64-linux";
@@ -19,17 +24,49 @@
         inherit system;
         overlays = [ (import rust-overlay) ];
       };
+      naersk = pkgs.callPackage inputs.naersk { };
+      wasm-bindgen = pkgs.wasm-bindgen-cli_0_2_126;
       name = "lari-web";
     in
     {
+      packages.${system} = {
+        lari-web-wasm = naersk.buildPackage {
+          src = ./.;
+
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/lld";
+          cargoBuildOptions =
+            opts:
+            opts
+            ++ [
+              "--package lari-web"
+              "--target wasm32-unknown-unknown"
+            ];
+        };
+
+        default = pkgs.stdenv.mkDerivation {
+          inherit system name;
+          version = (pkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
+          builder = "${pkgs.bash}/bin/bash";
+          args = [
+            (pkgs.writeScript "builder.sh" ''
+              PATH="$PATH:${pkgs.coreutils}/bin"
+
+              mkdir -p "$out"
+              "${wasm-bindgen}/bin/wasm-bindgen" \
+                --no-typescript \
+                --target=web \
+                --out-dir "$out" \
+                --out-name index \
+                "${self.packages.${system}.lari-web-wasm}/bin/lari-web.wasm"
+              cp ${./crates/web/index.html} "$out/index.html"
+            '')
+          ];
+        };
+      };
+
       devShells.${system}.default = pkgs.mkShell {
-        shellHook = ''
-          alias build="cargo build -r -p lari-web --target wasm32-unknown-unknown && wasm-bindgen --no-typescript --target=web --out-dir target/web --out-name index ./target/wasm32-unknown-unknown/release/${name}.wasm"
-        '';
         packages = with pkgs; [
           lld
-          wasm-bindgen-cli_0_2_126
-
           (rust-bin.selectLatestNightlyWith (
             toolchain:
             toolchain.default.override {
