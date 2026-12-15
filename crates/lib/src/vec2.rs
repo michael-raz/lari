@@ -34,7 +34,7 @@ where
 #[macro_export]
 macro_rules! vec2 {
     ($x:expr, $y:expr) => {
-        Vec2::new($x, $y)
+        $crate::Vec2::new($x, $y)
     };
 }
 pub use vec2;
@@ -42,7 +42,7 @@ pub use vec2;
 #[macro_export]
 macro_rules! vec2_cast {
     ($v:expr => $t:ty) => {
-        Vec2::new($v.x as $t, $v.y as $t)
+        $crate::Vec2::new($v.x as $t, $v.y as $t)
     };
 }
 pub use vec2_cast;
