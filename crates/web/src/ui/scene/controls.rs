@@ -10,6 +10,9 @@ use crate::ui::elements::{Button, Div, Slider, Text, TextInput};
 use crate::ui::interval::{Interval, IntervalInfo};
 use crate::ui::js::{IEventTarget, INode, cfc, cmam, css};
 
+pub type Change = Box<dyn FnMut(Option<u64>)>;
+pub type Update = Box<dyn FnMut(&IntervalInfo)>;
+
 pub struct SimControls {
     play: Button,
     freq_slider: Slider,
@@ -17,8 +20,8 @@ pub struct SimControls {
     freq: u64,
     active: bool,
     interval: Option<Interval>,
-    change: Vec<Box<dyn FnMut(Option<u64>)>>,
-    update: Vec<Box<dyn FnMut(&IntervalInfo)>>,
+    change: Vec<Change>,
+    update: Vec<Update>,
 }
 
 impl SimControls {
