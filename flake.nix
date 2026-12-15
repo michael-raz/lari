@@ -25,7 +25,7 @@
         overlays = [ (import rust-overlay) ];
       };
       naersk = pkgs.callPackage inputs.naersk { };
-      wasm-bindgen = pkgs.wasm-bindgen-cli_0_2_126;
+      wasm-bindgen = pkgs.wasm-bindgen-cli_0_2_129;
       name = "lari-web";
     in
     {
