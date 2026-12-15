@@ -1,12 +1,8 @@
 #![no_implicit_prelude]
-#![allow(unused)]
 
-mod dom;
 mod prelude;
-mod render;
 mod ui;
 mod util;
-mod wasm_helpers;
 
 use prelude::*;
 

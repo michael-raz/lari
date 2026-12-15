@@ -24,7 +24,7 @@ impl StatusBar {
             "background-color": "cyan";
         });
 
-        let label = Text::new(&div, "Generations per second:");
+        let _label = Text::new(&div, "Generations per second:");
         let info = Text::new(&div, "0");
         css!(#info {
             "width": "4.5ch";

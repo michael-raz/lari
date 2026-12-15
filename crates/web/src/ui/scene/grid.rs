@@ -1,11 +1,11 @@
 use crate::prelude::*;
 
-use std::cell::{OnceCell, Ref, RefCell};
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 
 use crate::ui::elements::{Canvas, FillRule, Viewer2};
-use crate::ui::js::{IEventTarget, INode, IObject, cfc, cmam, css, pass_ref, window};
+use crate::ui::js::{IEventTarget, INode, IObject, cfc, css, pass_ref, window};
 use crate::util::*;
 use lari::{Vec2, vec2, vec2_cast};
 use wasm_bindgen::{JsCast, JsValue};
@@ -14,12 +14,11 @@ use web_sys::HtmlCanvasElement;
 pub async fn to_clipboard(grid: &lari::Grid) -> Result<(), String> {
     let w = window();
     if !w.is_secure_context() {
-        return Err(
-            "unable to use clipboard functionality due to not being in a `Secure Context`\n\
+        let msg = "unable to use clipboard functionality due to not being in a `Secure Context`\n\
             for more information see: \
-            https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts"
-                .to_owned(),
-        );
+            https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts";
+        eprintln!("{msg}");
+        Err(msg)?
     }
 
     let mut text = vec![];
@@ -42,7 +41,7 @@ pub async fn to_clipboard(grid: &lari::Grid) -> Result<(), String> {
     } else {
         let msg = "failed to write to clipboard";
         eprintln!("{msg}");
-        Err(msg.to_owned())
+        Err(msg)?
     }
 }
 pub async fn from_clipboard() -> Result<lari::Grid, String> {
@@ -66,8 +65,8 @@ pub async fn from_clipboard() -> Result<lari::Grid, String> {
     use crate::util::ZBase64Error::*;
     let data = text_to_bytes(text.as_string().expect("text should always be a string")).map_err(
         |err| match err {
-            Base64(decode_error) => "invalid base64 string".to_owned(),
-            Zlib(error) => "successfully decoded base64, but was not in a zlib format".to_owned(),
+            Base64(_decode_error) => "invalid base64 string".to_owned(),
+            Zlib(_error) => "successfully decoded base64, but was not in a zlib format".to_owned(),
         },
     )?;
 
@@ -75,6 +74,7 @@ pub async fn from_clipboard() -> Result<lari::Grid, String> {
         .map_err(|_| "decoded text, but was not able to load it into a grid".to_owned())
 }
 
+#[derive(Debug)]
 pub struct Grid {
     data: Rc<RefCell<lari::Grid>>,
     show_lines: bool,
@@ -197,7 +197,7 @@ impl Grid {
                     let mut pos = vec2![aabb.0.x - aabb.0.x % Self::CELL_SIZE - Self::CELL_SIZE, 0.0];
                     pos = viewer.world_to_canvas(pos);
                     pos.y = 0.0;
-                    for i in 0..(delta.x / Self::CELL_SIZE + 1.0).ceil() as u64 {
+                    for _ in 0..(delta.x / Self::CELL_SIZE + 1.0).ceil() as u64 {
                         pos.x += stride;
 
                         ctx.move_to(pos);
@@ -207,7 +207,7 @@ impl Grid {
                     let mut pos = vec2![0.0, aabb.0.y - aabb.0.y % Self::CELL_SIZE - Self::CELL_SIZE];
                     pos = viewer.world_to_canvas(pos);
                     pos.x = 0.0;
-                    for i in 0..(delta.y / Self::CELL_SIZE + 1.0).ceil() as u64 {
+                    for _ in 0..(delta.y / Self::CELL_SIZE + 1.0).ceil() as u64 {
                         pos.y += stride;
 
                         ctx.move_to(pos);
@@ -238,7 +238,8 @@ impl Grid {
             action_idx: 0,
             stopped_sel: true,
             rsel: None,
-        })));
+        })))
+        .unwrap();
         let out = out.get().unwrap().clone();
 
         canvas.set_attr("draggable", JsValue::from("true")).unwrap();
@@ -253,8 +254,8 @@ impl Grid {
 
                 // translate the grid so that it matches the visual drag
                 let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
-                let mut pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
-                let mut grid = lari::Grid::from_iter(out.borrow().inner().alive().copied().map(|p| p - pos));
+                let pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
+                let grid = lari::Grid::from_iter(out.borrow().inner().alive().copied().map(|p| p - pos));
 
                 let mut raw = vec![];
                 grid.save(&mut raw).unwrap();
@@ -263,7 +264,7 @@ impl Grid {
                 let data_transfer = e.data_transfer().unwrap();
                 data_transfer.set_data("text/plain", &text).unwrap();
             }),
-        );
+        ).unwrap();
 
         if !interactive {
             return out;
@@ -296,10 +297,10 @@ impl Grid {
             let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
 
             let lmb = (e.buttons() & 1) > 0;
-            let rmb = (e.buttons() & 2) > 0;
+            let _rmb = (e.buttons() & 2) > 0;
             let shift = e.shift_key();
 
-            let mut pos = viewer.canvas_to_world(mpos) / Self::CELL_SIZE;
+            let pos = viewer.canvas_to_world(mpos) / Self::CELL_SIZE;
 
             let rsel = lmb && shift;
             if (out.stopped_sel || out.rsel.is_none()) && rsel {
@@ -321,7 +322,7 @@ impl Grid {
             let mut out = out.borrow_mut();
 
             let lmb = (e.buttons() & 1) > 0;
-            let shift = e.shift_key();
+            let _shift = e.shift_key();
 
             if lmb {
                 out.rsel = None;
@@ -330,10 +331,12 @@ impl Grid {
             }
         }));
 
-        canvas.listen("dragover", |e| {
-            let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
-            e.prevent_default();
-        });
+        canvas
+            .listen("dragover", |e| {
+                let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
+                e.prevent_default();
+            })
+            .unwrap();
         canvas.listen("drop", cfc!(clone out, viewer in |e| {
             let e: web_sys::DragEvent = JsCast::unchecked_from_js(e);
             e.prevent_default();
@@ -351,7 +354,7 @@ impl Grid {
 
                 // translate grid to be at the mouse cursor
                 let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
-                let mut pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
+                let pos = vec2_cast![viewer.canvas_to_world(mpos) / Self::CELL_SIZE => i64];
                 let grid = lari::Grid::from_iter(grid.alive().map(|&p| p + pos));
 
                 // clear all cells that are in the grid's way
@@ -372,16 +375,16 @@ impl Grid {
             } else {
                 eprintln!("unable to convert draggable data into a grid");
             }
-        }));
+        })).unwrap();
 
-        window().on_keydown(cfc!(async clone out, viewer, grid in |e| {
+        window().on_keydown(cfc!(async clone out, grid in |e| {
             let key: String = e
                 .get_attr::<js_sys::JsString>("key")
                 .unwrap()
                 .as_string()
                 .unwrap();
             let ctrl: bool = e.get_attr::<js_sys::Boolean>("ctrlKey").unwrap().into();
-            let shift: bool = e.get_attr::<js_sys::Boolean>("shiftKey").unwrap().into();
+            let _shift: bool = e.get_attr::<js_sys::Boolean>("shiftKey").unwrap().into();
 
             let copy = key == "c" && ctrl;
             let paste = key == "v" && ctrl;
@@ -419,7 +422,7 @@ impl Grid {
                     )
                 };
 
-                to_clipboard(&grid).await;
+                let _ = to_clipboard(&grid).await;
             }
 
             // paste

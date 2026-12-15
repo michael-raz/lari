@@ -3,12 +3,11 @@ use crate::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
 use web_time::Duration;
 
-use crate::ui::elements::{Button, Div, Slider, Text, TextInput};
+use crate::ui::elements::{Button, Div, Slider, TextInput};
 use crate::ui::interval::{Interval, IntervalInfo};
-use crate::ui::js::{IEventTarget, INode, cfc, cmam, css};
+use crate::ui::js::{IEventTarget, INode, cfc, css};
 
 pub type Change = Box<dyn FnMut(Option<u64>)>;
 pub type Update = Box<dyn FnMut(&IntervalInfo)>;
@@ -60,7 +59,7 @@ impl SimControls {
             Interval::new(cfc!(clone out in |info| {
                 let mut out = out.borrow_mut();
 
-                for mut callback in out.update.iter_mut() {
+                for callback in out.update.iter_mut() {
                     (callback.as_mut())(info);
                 }
             }))
@@ -85,7 +84,7 @@ impl SimControls {
 
         out.borrow_mut()
             .freq_slider
-            .on_input(cfc!(clone out in |e| {
+            .on_input(cfc!(clone out in |_| {
                 let mut out = out.borrow_mut();
 
                 let value = out.freq_slider.get();
@@ -94,7 +93,7 @@ impl SimControls {
                 }
             }));
 
-        out.borrow_mut().freq_text.on_input(cfc!(clone out in |e| {
+        out.borrow_mut().freq_text.on_input(cfc!(clone out in |_| {
             let mut out = out.borrow_mut();
 
             let value = out.freq_text.get();
@@ -137,7 +136,7 @@ impl SimControls {
 
     fn trigger_callbacks(&mut self) {
         let opt = self.active.then_some(self.freq);
-        for mut callback in self.change.iter_mut() {
+        for callback in self.change.iter_mut() {
             (callback.as_mut())(opt);
         }
     }

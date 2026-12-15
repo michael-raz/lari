@@ -1,11 +1,10 @@
 use crate::prelude::*;
 
 use js_sys::Promise;
-use lari::{Vec2, vec2, vec2_cast};
-use std::cell::{Ref, RefCell};
+use lari::{Vec2, vec2};
+use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
-use wasm_bindgen::closure::Closure;
 pub use web_sys::CanvasRenderingContext2d;
 use web_sys::{Element, HtmlCanvasElement};
 
@@ -25,7 +24,8 @@ impl Button {
     }
 
     pub fn set(&self, text: impl AsRef<str>) {
-        self.set_attr("innerText", JsString::from(text.as_ref()));
+        self.set_attr("innerText", JsString::from(text.as_ref()))
+            .unwrap();
     }
 }
 
@@ -35,7 +35,7 @@ impl Slider {
     pub fn new(parent: &impl INode) -> Self {
         let out = Self(from_tag("input").unwrap());
 
-        out.set_attr("type", JsString::from("range"));
+        out.set_attr("type", JsString::from("range")).unwrap();
         parent.append_child(&out);
 
         out
@@ -49,10 +49,6 @@ impl Slider {
             .unwrap();
     }
 
-    pub fn step(&self, num: i32) {
-        self.set_attr("step", JsString::from(num.to_string()))
-            .unwrap();
-    }
     pub fn min(&self, num: i32) {
         self.set_attr("min", JsString::from(num.to_string()))
             .unwrap();
@@ -75,11 +71,13 @@ impl Text {
         out
     }
 
+    #[expect(dead_code)]
     pub fn get(&self) -> String {
         self.get_attr::<JsString>("innerText").unwrap().into()
     }
     pub fn set(&self, text: impl AsRef<str>) {
-        self.set_attr("innerText", JsString::from(text.as_ref()));
+        self.set_attr("innerText", JsString::from(text.as_ref()))
+            .unwrap();
     }
 }
 
@@ -89,7 +87,7 @@ impl TextInput {
     pub fn new(parent: &impl INode, text: impl AsRef<str>) -> Self {
         let out = Self(from_tag("input").unwrap());
         out.set(text);
-        out.set_attr("type", JsString::from("text"));
+        out.set_attr("type", JsString::from("text")).unwrap();
 
         parent.append_child(&out);
 
@@ -100,7 +98,8 @@ impl TextInput {
         self.get_attr::<JsString>("value").unwrap().into()
     }
     pub fn set(&self, text: impl AsRef<str>) {
-        self.set_attr("value", JsString::from(text.as_ref()));
+        self.set_attr("value", JsString::from(text.as_ref()))
+            .unwrap();
     }
 }
 
@@ -120,9 +119,11 @@ impl Div {
     }
 }
 
+#[derive(Debug)]
 pub struct CanvasContext(CanvasRenderingContext2d);
 pass_ref!(CanvasContext => CanvasRenderingContext2d);
 pub enum FillRule {
+    #[expect(dead_code)]
     NonZero,
     EvenOdd,
 }
@@ -130,6 +131,7 @@ impl CanvasContext {
     pub fn begin(&self) {
         self.0.begin_path();
     }
+    #[expect(dead_code)]
     pub fn end(&self) {
         self.0.close_path();
     }
@@ -162,6 +164,7 @@ impl CanvasContext {
         self.0.set_line_width(width)
     }
 
+    #[expect(dead_code)]
     pub fn fill(&self) {
         self.0.fill();
     }
@@ -182,6 +185,7 @@ impl CanvasContext {
         self.0.stroke();
     }
 }
+#[derive(Debug)]
 pub struct Canvas {
     dim: RefCell<Vec2<f64>>,
     inner: HtmlCanvasElement,
@@ -200,7 +204,7 @@ impl Canvas {
 
         let out = Rc::new(out);
 
-        out.on_resize(cfc!(clone out in |e| {
+        out.on_resize(cfc!(clone out in |_| {
             out.update_dim();
 
             let dim = out.dim.borrow();
@@ -225,8 +229,8 @@ impl Canvas {
         // We use a promise here so that the caller can determine when the resize event
         // actually gets dispatached. Sometimes the caller wants it immediately, other
         // times they want it later (i.e., on another event loop iteration).
-        let mut callback = |_: JsValue| {
-            let res = window()
+        let callback = |_: JsValue| {
+            window()
                 .dispatch_event(&web_sys::Event::new("resize").unwrap())
                 .unwrap();
         };
@@ -255,11 +259,13 @@ impl Canvas {
 
 /// Viewer of a 2 dimensional canvas,
 /// providing pan and zoom.
+#[derive(Debug)]
 struct Camera {
     cursor_pin: Option<Vec2<f64>>,
     pos: Vec2<f64>,
     scale: f64,
 }
+#[derive(Debug)]
 pub struct Viewer2 {
     canvas: Rc<Canvas>,
     ctx: CanvasContext,
@@ -268,13 +274,6 @@ pub struct Viewer2 {
     camera: RefCell<Camera>,
 }
 impl Viewer2 {
-    pub fn new_static<F: 'static + FnMut(&Self)>(canvas: Rc<Canvas>, draw_func: F) -> Rc<Self> {
-        Self::new(canvas, draw_func, false)
-    }
-    pub fn new_playable<F: 'static + FnMut(&Self)>(canvas: Rc<Canvas>, draw_func: F) -> Rc<Self> {
-        Self::new(canvas, draw_func, true)
-    }
-
     pub fn new<F: 'static + FnMut(&Self)>(
         canvas: Rc<Canvas>,
         mut draw_func: F,
@@ -295,22 +294,23 @@ impl Viewer2 {
         let out = Rc::new(out);
 
         use wasm_bindgen::closure::Closure;
-        use web_sys::EventTarget;
 
         use std::cell::OnceCell;
-        let mut jsfunc = Rc::new(OnceCell::new());
+        let jsfunc = Rc::new(OnceCell::new());
         let callback = Closure::wrap(Box::new(cfc!(clone out, jsfunc in || {
             if out.is_dirty() {
                 draw_func(&out);
 
                 *out.dirty.borrow_mut() = false;
             }
-            window().request_animation_frame(jsfunc.get().unwrap());
+            window().request_animation_frame(jsfunc.get().unwrap()).unwrap();
         })));
-        jsfunc.set(Function::from_closure(callback));
+        jsfunc.set(Function::from_closure(callback)).unwrap();
 
         // drawing
-        window().request_animation_frame(jsfunc.get().unwrap());
+        window()
+            .request_animation_frame(jsfunc.get().unwrap())
+            .unwrap();
 
         canvas.on_resize(cfc!(clone out in |_| {
             out.set_dirty();
@@ -333,7 +333,7 @@ impl Viewer2 {
 
             let mpos: Vec2<f64> = (e.offset_x() as f64, e.offset_y() as f64).into();
 
-            let lmb = (e.buttons() & 1) > 0;
+            let _lmb = (e.buttons() & 1) > 0;
             let rmb = (e.buttons() & 2) > 0;
             let shift = e.shift_key();
 
@@ -416,6 +416,7 @@ impl Viewer2 {
         camera.scale = scale;
     }
 
+    #[expect(dead_code)]
     pub fn get_cpos(&self) -> Vec2<f64> {
         self.camera.borrow().pos
     }

@@ -1,4 +1,5 @@
 #![no_implicit_prelude]
+#![allow(unused_imports)]
 
 pub extern crate base64;
 pub extern crate flate2;
@@ -66,6 +67,8 @@ pub use std::writeln;
 pub use macros::*;
 
 mod macros {
+    #![allow(unused_macros)]
+
     macro_rules! println {
         () => {
             ::web_sys::console::log_0();

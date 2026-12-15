@@ -5,13 +5,10 @@ use std::rc::Rc;
 
 use super::grid::Grid;
 use crate::ui::elements::{Button, Div};
-use crate::ui::js::{IEventTarget, INode, IObject, cfc, css};
+use crate::ui::js::{IEventTarget, INode, cfc, css};
 use crate::ui::scene::grid::{from_clipboard, to_clipboard};
-use crate::util::bytes_to_text;
-use js_sys::{Function, JsString};
 use lari::{vec2, vec2_cast};
-use wasm_bindgen::{JsCast, JsValue};
-use web_sys::Node;
+use wasm_bindgen::JsValue;
 
 macro_rules! foo {
     ($name:ident = $path:literal) => {
@@ -59,7 +56,7 @@ impl Side {
         let load = Button::new(&div, "Load");
 
         let lines = Button::new(&div, "Lines");
-        lines.on_click(cfc!(clone grid in |e| {
+        lines.on_click(cfc!(clone grid in |_| {
             let mut grid = grid.borrow_mut();
 
             let prev = !grid.get_show_lines();
@@ -107,11 +104,11 @@ impl Side {
             };
             let callback = Box::new(callback);
             let callback = wasm_bindgen::closure::ScopedClosure::wrap(callback);
-            promise.catch(&callback);
+            let _ = promise.catch(&callback);
             callback.forget();
         }));
 
-        patterns.on_click(cfc!(clone out, grid in |e| {
+        patterns.on_click(cfc!(clone out, grid in |_| {
             let mut out = out.borrow_mut();
 
             out.visible = !out.visible;
@@ -131,11 +128,11 @@ impl Side {
                     "visibility": if out.visible { "" } else { "collapse" };
                 });
                 if out.visible {
-                    pat.viewer().canvas().resized();
+                    let _ = pat.viewer().canvas().resized();
                 }
             }
 
-            grid.borrow().viewer().canvas().resized();
+            let _ = grid.borrow().viewer().canvas().resized();
         }));
 
         out
@@ -159,7 +156,7 @@ impl Side {
         let load = Button::new(&row, "Load");
         let main = self.main.clone();
         load.on_click(cfc!(clone main, grid in |_| {
-            let mut main = main.borrow_mut();
+            let main = main.borrow_mut();
             *main.inner_mut() = grid.clone();
             main.viewer().set_dirty();
         }));
@@ -182,7 +179,7 @@ impl Side {
             };
             let callback = Box::new(callback);
             let callback = wasm_bindgen::closure::ScopedClosure::wrap(callback);
-            promise.catch(&callback);
+            let _ = promise.catch(&callback);
             callback.forget();
         }));
 
@@ -202,7 +199,7 @@ impl Side {
             .viewer()
             .canvas()
             .on_resize(cfc!(clone grid in |_| {
-                let mut grid = grid.borrow_mut();
+                let grid = grid.borrow();
                 let g_aabb = grid.inner().aabb();
                 let g_aabb = (
                     vec2_cast!(g_aabb.0 => f64) * Grid::CELL_SIZE,
@@ -232,7 +229,7 @@ impl Side {
                 viewer.set_scale(scale);
                 viewer.set_cpos(pos);
             }));
-        grid.borrow().viewer().canvas().resized();
+        let _ = grid.borrow().viewer().canvas().resized();
         self.patterns.borrow_mut().push(grid);
     }
 }

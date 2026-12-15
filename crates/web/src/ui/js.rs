@@ -1,6 +1,6 @@
 use crate::prelude::*;
 
-pub use js_sys::{Function, JsString, Object, Promise};
+pub use js_sys::{Function, JsString, Promise};
 pub use wasm_bindgen::{JsCast, JsValue};
 pub use web_sys::Node;
 
@@ -42,16 +42,19 @@ mod macros {
     macro_rules! cfc {
         (clone $($var:ident),+ in $($closure:tt)+) => {{
             $(
+                #[allow(unused_mut)]
                 let mut $var = $var.clone();
             )+
             move $($closure)+
         }};
         (async clone $($var:ident),+ in |$($params:ident),+ $(,)?| $($body:stmt)+) => {{
             $(
+                #[allow(unused_mut)]
                 let mut $var = $var.clone();
             )+
             move |$($params),+| {
                 $(
+                    #[allow(unused_mut)]
                     let mut $var = $var.clone();
                 )+
                 let _ = ::js_sys::futures::future_to_promise(async move {
@@ -91,7 +94,7 @@ mod macros {
     }
     pub(crate) use pass_ref;
 }
-pub use macros::*;
+pub(crate) use macros::*;
 
 pub fn window() -> web_sys::Window {
     web_sys::window().unwrap()
@@ -106,28 +109,14 @@ pub fn from_tag(tag: &str) -> Option<web_sys::Element> {
     document().create_element(tag).ok()
 }
 
-trait Foo {
-    const IS_MUT: bool;
-}
-impl Foo for dyn Fn() {
-    const IS_MUT: bool = false;
-}
-impl Foo for dyn FnMut() {
-    const IS_MUT: bool = true;
-}
-
-fn as_fnmut<T>(f: impl FnMut() -> T) -> impl FnMut() -> T {
-    f
-}
-
 pub fn next_tick() -> Promise {
-    Promise::new(&mut |resolve, reject| {
+    Promise::new(&mut |resolve, _reject| {
         let callback: Box<dyn Fn()> = Box::new(move || {
-            resolve.call(&JsValue::NULL, ());
+            resolve.call(&JsValue::NULL, ()).unwrap();
         });
         let callback = ::wasm_bindgen::closure::ScopedClosure::wrap(callback);
         let callback = ::js_sys::Function::from_closure(callback);
-        window().set_timeout_with_callback(&callback);
+        window().set_timeout_with_callback(&callback).unwrap();
     })
 }
 
@@ -149,7 +138,9 @@ pub trait IObject: AsRef<js_sys::Object> {
 
                 let setter = desc.get_set();
                 return if let Some(setter) = setter {
-                    setter.call(root, (value.to_js().as_ref(),));
+                    setter
+                        .call(root, (value.to_js().as_ref(),))
+                        .map_err(|_| format!("failed to call setter for '{}'", name))?;
                     Ok(())
                 } else {
                     Err(format!(

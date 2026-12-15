@@ -11,11 +11,11 @@ use web_time::Instant;
 
 use crate::prelude::*;
 
-use std::cell::{RefCell, RefMut};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::ui::elements::Div;
-use crate::ui::js::{INode, cfc, cmam, css};
+use crate::ui::js::{INode, cfc, css};
 
 pub struct Scene {
     grid: Rc<RefCell<Grid>>,
@@ -47,7 +47,7 @@ impl Scene {
         let controls = SimControls::new(&rhs);
         let grid = Grid::new_playable(&rhs, grid);
         let status = StatusBar::new(&rhs);
-        let side = Side::new(&container, grid.clone());
+        let _side = Side::new(&container, grid.clone());
 
         container.append_child(&rhs);
 
@@ -68,11 +68,11 @@ impl Scene {
         let mut time = Instant::now();
         controls
             .borrow_mut()
-            .on_update(cfc!(clone out, controls, status in |info| {
+            .on_update(cfc!(clone out, status in |info| {
                 let prev = time.elapsed();
                 time = Instant::now();
 
-                let mut out = out.borrow_mut();
+                let out = out.borrow_mut();
 
                 out.grid.borrow_mut().step(1);
                 let step_time = time.elapsed();
@@ -83,13 +83,11 @@ impl Scene {
                     step_time > info.interval,
                 );
             }));
-        controls
-            .borrow_mut()
-            .on_change(cfc!(clone controls in |freq| {
-                if freq.is_none() {
-                    set_gps(&mut status.borrow_mut(), 0, false);
-                }
-            }));
+        controls.borrow_mut().on_change(move |freq| {
+            if freq.is_none() {
+                set_gps(&mut status.borrow_mut(), 0, false);
+            }
+        });
 
         crate::ui::js::window()
             .dispatch_event(&web_sys::Event::new("resize").unwrap())

@@ -7,6 +7,7 @@ use crate::ui::js::*;
 
 pub struct IntervalInfo {
     pub interval: Duration,
+    #[expect(dead_code)]
     pub last_set: Option<Instant>,
 }
 
@@ -23,7 +24,6 @@ pub struct Interval {
 impl Interval {
     pub fn new<F: 'static + FnMut(&IntervalInfo)>(callback: F) -> Result<Self, JsValue> {
         use wasm_bindgen::closure::ScopedClosure;
-        use web_sys::EventTarget;
 
         let inner = Arc::new(Mutex::new(InnerInterval {
             interval: None,
@@ -49,16 +49,16 @@ impl Interval {
                     callback,
                     next.as_millis() as i32,
                 ).unwrap();
-                inner.handle.insert(handle);
+                inner.handle = Some(handle);
             }
 
-            inner.last_set.insert(now);
+            inner.last_set = Some(now);
         });
 
         let callback = ScopedClosure::wrap(Box::new(callback));
         let callback = Function::from_closure(callback);
 
-        inner.lock().unwrap().callback.insert(callback);
+        inner.lock().unwrap().callback = Some(callback);
         Ok(Self { inner })
     }
 
@@ -99,8 +99,8 @@ impl Interval {
             )
             .unwrap();
 
-        me.handle.insert(handle);
-        me.last_set.insert(now);
-        me.interval.insert(interval);
+        me.handle = Some(handle);
+        me.last_set = Some(now);
+        me.interval = Some(interval);
     }
 }
